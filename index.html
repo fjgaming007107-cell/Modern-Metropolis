@@ -71,6 +71,7 @@ const mat=(color,rough=.8,metal=0)=>new THREE.MeshStandardMaterial({color,roughn
 function noiseTexture(base,spots,repeat=1){const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,256,256);for(let i=0;i<3600;i++){ctx.globalAlpha=Math.random()*.18;ctx.fillStyle=spots[Math.floor(Math.random()*spots.length)];let x=Math.random()*256,y=Math.random()*256,s=Math.random()*2.3+.3;ctx.fillRect(x,y,s,s)}ctx.globalAlpha=1;const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeat,repeat);t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;}
 const grassTex=noiseTexture('#719a5d',['#a0bd78','#4c794c','#d0c58b','#5b874e'],7);
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(38,38),new THREE.MeshStandardMaterial({map:grassTex,color:0xffffff,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.055;ground.receiveShadow=true;scene.add(ground);
+const plotGrid=new THREE.GridHelper(19,19,0x54754d,0x72936a);plotGrid.position.y=-.044;plotGrid.material.transparent=true;plotGrid.material.opacity=.22;scene.add(plotGrid);
 const N=19,placed=new Map(),costs={road:150,house:500,shop:900,office:1500,park:350,factory:1200};
 let money=15000,pop=0,mood=75,tool='select',architecture='newyork';
 const key=(x,z)=>x+','+z,coord=(x,z)=>({x:x-(N-1)/2,z:z-(N-1)/2});
@@ -97,11 +98,11 @@ const roadTextures={ns:roadTexture('ns'),ew:roadTexture('ew'),cross:roadTexture(
 const roadBase=mat(0x252b31,.98);
 function roadMode(x,z){const ns=placed.has(key(x,z-1))||placed.has(key(x,z+1)),ew=placed.has(key(x-1,z))||placed.has(key(x+1,z));return ns&&ew?'cross':ew&&!ns?'ew':'ns';}
 function road(x,z){const p=coord(x,z),g=new THREE.Group();const slab=new THREE.Mesh(new THREE.BoxGeometry(.99,.10,.99),roadBase);slab.position.y=.025;slab.receiveShadow=true;g.add(slab);const top=new THREE.Mesh(new THREE.PlaneGeometry(.986,.986),new THREE.MeshStandardMaterial({map:roadTextures[roadMode(x,z)],roughness:.96}));top.rotation.x=-Math.PI/2;top.position.y=.078;top.receiveShadow=true;g.add(top);
-const curbMat=mat(0xb9b7a9);for(const [xx,zz,ww,dd] of [[-.475,0,.025,.98],[.475,0,.025,.98],[0,-.475,.98,.025],[0,.475,.98,.025]]){const curb=new THREE.Mesh(new THREE.BoxGeometry(ww,.055,dd),curbMat);curb.position.set(xx,.045,zz);g.add(curb)}
+
 g.position.set(p.x,0,p.z);scene.add(g);return{group:g,type:'road',cost:150,pop:0,x,z};}
 function refreshRoads(x,z){for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){const v=placed.get(key(x+dx,z+dz));if(v&&v.type==='road'){const top=v.group.children[1];top.material.map=roadTextures[roadMode(v.x,v.z)];top.material.needsUpdate=true;}}}
 function box(g,w,h,d,material,x=0,y=h/2,z=0,shadow=true){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=shadow;m.receiveShadow=true;g.add(m);return m}
-function windowGrid(g,w,h,d,glass,style){const gap=style==='newyork'||style==='dubai'?.20:.24,rows=Math.max(1,Math.floor((h-.35)/gap)),cols=Math.max(2,Math.floor(w/.19));const wm=mat(glass,.32,.16),frame=mat(0x33434a,.55,.25);
+function windowGrid(g,w,h,d,glass,style){const gap=(style==='newyork'||style==='dubai') ? .20 : .24,rows=Math.max(1,Math.floor((h-.35)/gap)),cols=Math.max(2,Math.floor(w/.19));const wm=mat(glass,.32,.16),frame=mat(0x33434a,.55,.25);
 for(let r=0;r<rows;r++){const y=.22+r*gap;for(let c=0;c<cols;c++){const x=-w/2+.10+c*(w-.18)/Math.max(1,cols-1);const win=new THREE.Mesh(new THREE.BoxGeometry(.105,.105,.018),wm);win.position.set(x,y,d/2+.012);g.add(win);if(style==='london'||style==='paris'){const mull=new THREE.Mesh(new THREE.BoxGeometry(.012,.11,.021),frame);mull.position.set(x,y,d/2+.023);g.add(mull)}}}
 }
 function addTree(g,x,z,palm=false,scale=1){const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.045*scale,.065*scale,.62*scale,7),mat(0x76513a));trunk.position.set(x,.31*scale,z);trunk.castShadow=true;g.add(trunk);
