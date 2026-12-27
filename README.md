@@ -1,20 +1,22 @@
 # Modern Metropolis
 
-A mobile-friendly 3D city-building browser game prototype.
+A mobile-friendly 3D browser city-builder prototype. It uses original procedural geometry and textures, with architectural themes inspired by cities around the world.
 
-## Publish with GitHub Pages
-1. Open repository **Settings**.
-2. Open **Pages** under **Code and automation**.
-3. Under **Build and deployment**, choose **Deploy from a branch**.
-4. Select branch **main** and folder **/(root)**, then Save.
-5. Wait for GitHub Pages to publish the site. The URL will appear in the Pages section.
+## Play
+Open the published GitHub Pages URL from the repository's **Settings → Pages**. Three.js loads from jsDelivr, so players need an internet connection.
 
-## Current prototype features
-- 3D terrain and rotatable camera
+## Current features
+- 3D terrain, soft shadows, tone mapping and touch camera controls (drag to rotate, pinch to zoom)
+- Procedural asphalt road surfaces with lane markings, curb edges and connected-road intersection markings
+- Architecture themes: New York, American, London, Brazil, Indonesia, Tokyo, Dubai and Paris
 - Place roads, houses, shops, offices, parks and factories
-- Basic cash and population counters
-- Collect city revenue
-- Bulldoze and partial refunds
-- Save progress in the browser on the current device
+- Basic cash and population counters, collect-tax action and bulldoze refunds
+- Save and restore city progress in the browser on the current device
 
-Three.js is loaded from jsDelivr, so an internet connection is required. This is an early prototype; traffic, citizen agents, zoning, utilities, richer building models and cloud saves are future upgrades.
+## Controls
+1. Choose an architecture style. It applies to buildings placed from that point onward.
+2. Choose a construction tool and tap an empty plot.
+3. Drag the 3D scene to rotate; pinch to zoom on touch screens.
+4. Use **Save City** to save progress in the current browser.
+
+This is an evolving prototype rather than a finished city simulation. Traffic agents, zoning, utilities, detailed economy, missions and cloud saves are planned future systems. Architecture and road textures are original procedural designs, not extracted game assets.
