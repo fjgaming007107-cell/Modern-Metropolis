@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Modern Metropolis</title>
+<meta name="description" content="Build, grow and manage your own 3D metropolis.">
+<style>
+:root{color-scheme:dark;--glass:rgba(13,24,34,.91);--stroke:#ffffff20;--gold:#ffd36a}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:Inter,system-ui,Arial;background:#91bdc7;color:#fff}#world{position:fixed;inset:0}canvas{width:100%;height:100%;display:block;touch-action:none}
+header{position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}.brand,.stats,.dock,.hint{background:var(--glass);border:1px solid var(--stroke);backdrop-filter:blur(12px);box-shadow:0 8px 28px #10182040;border-radius:14px}.brand{padding:9px 12px;font-weight:900;font-size:13px;letter-spacing:.6px}.brand small{display:block;color:#b9cbd4;font-size:9px;letter-spacing:1.5px}.stats{display:flex;gap:12px;padding:8px 10px;font-size:10px;align-items:center}.stats b{display:block;color:var(--gold);font-size:14px}
+.dock{position:fixed;bottom:10px;left:10px;right:10px;padding:9px}.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.tool{background:#263947;border:1px solid var(--stroke);color:white;border-radius:10px;min-height:51px;font-size:10px;font-weight:750}.tool span{display:block;font-size:19px}.tool.active{outline:2px solid var(--gold);background:#49545a}.actions{display:flex;gap:6px;margin-top:7px}.action{flex:1;border:0;border-radius:9px;padding:9px 4px;background:#e7bd68;color:#1b2730;font-size:10px;font-weight:900}.hint{position:fixed;bottom:166px;left:50%;transform:translateX(-50%);padding:8px 12px;font-size:11px;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis}#toast{position:fixed;top:74px;left:50%;transform:translateX(-50%);background:#101c28ed;border:1px solid var(--stroke);border-radius:22px;padding:9px 14px;font-size:12px;opacity:0;transition:.2s;pointer-events:none}
+@media(min-width:700px){.dock{max-width:620px;left:50%;right:auto;width:calc(100% - 24px);transform:translateX(-50%)}.hint{bottom:170px}.brand{font-size:15px}}
+</style>
+</head>
+<body>
+<div id="world"></div>
+<header><div class="brand">🏙 MODERN METROPOLIS<small>BUILD YOUR OWN WORLD</small></div><div class="stats"><div>💰<b id="cash">$15,000</b></div><div>👥<b id="pop">0</b></div><div>🙂<b id="mood">75%</b></div></div></header>
+<div class="hint" id="hint">Choose a tool, then tap a tile to build. Drag to rotate the city.</div><div id="toast"></div>
+<div class="dock"><div class="tools">
+<button class="tool active" data-tool="select"><span>👆</span>Select</button><button class="tool" data-tool="road"><span>🛣️</span>Road $150</button><button class="tool" data-tool="house"><span>🏠</span>House $500</button><button class="tool" data-tool="shop"><span>🏬</span>Shop $900</button>
+<button class="tool" data-tool="office"><span>🏢</span>Office $1.5k</button><button class="tool" data-tool="park"><span>🌳</span>Park $350</button><button class="tool" data-tool="factory"><span>🏭</span>Factory $1.2k</button><button class="tool" data-tool="bulldoze"><span>🧹</span>Bulldoze</button>
+</div><div class="actions"><button class="action" id="tax">COLLECT TAX</button><button class="action" id="save">SAVE CITY</button><button class="action" id="reset">NEW CITY</button></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(()=>{const root=document.getElementById('world');if(!window.THREE){root.innerHTML='<p style="padding:24px;color:#14232c">Connect to the internet and reload to load the 3D engine.</p>';return}
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x91bdc7);scene.fog=new THREE.Fog(0x91bdc7,27,62);
+const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,100);const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xeaf8ff,0x61744e,1.9));const sun=new THREE.DirectionalLight(0xfff0d8,2.2);sun.position.set(-12,22,10);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(30,30),new THREE.MeshStandardMaterial({color:0x78a96b,roughness:1}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);const grid=new THREE.GridHelper(30,30,0x557c52,0x91b985);grid.position.y=.012;scene.add(grid);
+const N=15,placed=new Map();let money=15000,pop=0,mood=75,tool='select';const costs={road:150,house:500,shop:900,office:1500,park:350,factory:1200};const key=(x,z)=>x+','+z,coord=(x,z)=>({x:x-7,z:z-7});
+const material=c=>new THREE.MeshStandardMaterial({color:c,roughness:.82});
+function say(s){let e=document.getElementById('toast');e.textContent=s;e.style.opacity=1;clearTimeout(say.t);say.t=setTimeout(()=>e.style.opacity=0,1500)}
+function ui(){document.getElementById('cash').textContent='$'+money.toLocaleString();document.getElementById('pop').textContent=pop.toLocaleString();document.getElementById('mood').textContent=mood+'%'}
+function road(x,z){let p=coord(x,z),g=new THREE.Group();let slab=new THREE.Mesh(new THREE.BoxGeometry(.98,.09,.98),material(0x343e48));slab.position.y=.05;slab.receiveShadow=true;g.add(slab);let stripe=new THREE.Mesh(new THREE.BoxGeometry(.045,.012,.7),material(0xe9d99b));stripe.position.y=.101;g.add(stripe);g.position.set(p.x,0,p.z);scene.add(g);return{group:g,type:'road',cost:150,pop:0}}
+function building(x,z,type){let p=coord(x,z),g=new THREE.Group(),w=.66,d=.66,h=1.1,c=0xe6c99a;if(type==='shop'){h=1.5;c=0x63a7bc}if(type==='office'){h=3.3;c=0x8ca9c5;w=.74}if(type==='factory'){h=1.65;c=0x92999b;w=.84}if(type==='park'){h=.12;c=0x4b9b55;w=.92;d=.92}
+let body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material(c));body.position.y=h/2;body.castShadow=true;body.receiveShadow=true;g.add(body);
+if(type==='house'){let roof=new THREE.Mesh(new THREE.ConeGeometry(.55,.62,4),material(0x9b5142));roof.rotation.y=Math.PI/4;roof.position.y=h+.29;roof.castShadow=true;g.add(roof)}
+if(type==='shop'||type==='office'){for(let y=.35;y<h-.1;y+=.48){let win=new THREE.Mesh(new THREE.BoxGeometry(w+.012,.18,.02),material(0xbceaf2));win.position.set(0,y,d/2+.012);g.add(win)}}
+if(type==='factory'){let chimney=new THREE.Mesh(new THREE.CylinderGeometry(.08,.11,.85,8),material(0x777d82));chimney.position.set(.25,h+.4,-.2);g.add(chimney)}
+if(type==='park'){for(let i=0;i<3;i++){let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.035,.05,.35,6),material(0x76533b));trunk.position.set((i-1)*.27,.25,0);g.add(trunk);let crown=new THREE.Mesh(new THREE.SphereGeometry(.22,8,7),material(0x2f7841));crown.position.set((i-1)*.27,.52,0);crown.castShadow=true;g.add(crown)}}
+g.position.set(p.x,0,p.z);scene.add(g);return{group:g,type,cost:costs[type],pop:type==='house'?12:0}}
+function place(x,z){if(x<0||z<0||x>=N||z>=N)return;let k=key(x,z),old=placed.get(k);if(tool==='select'){if(old)say(old.type.toUpperCase());return}if(tool==='bulldoze'){if(old){scene.remove(old.group);placed.delete(k);money+=Math.floor(old.cost*.4);pop=Math.max(0,pop-old.pop);ui();say('Removed — partial refund');}return}if(old){say('Tile occupied');return}if(money<costs[tool]){say('Not enough money');return}let item=tool==='road'?road(x,z):building(x,z,tool);placed.set(k,item);money-=item.cost;pop+=item.pop;ui();say(tool+' constructed')}
+const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();function tap(x,y){let r=renderer.domElement.getBoundingClientRect();pointer.x=(x-r.left)/r.width*2-1;pointer.y=-((y-r.top)/r.height*2-1);ray.setFromCamera(pointer,camera);let hit=ray.intersectObject(ground);if(hit.length)place(Math.floor(hit[0].point.x+7.5),Math.floor(hit[0].point.z+7.5))}
+let angle=.72,dist=25,tilt=.86,target=new THREE.Vector3();function cameraPos(){camera.position.set(Math.sin(angle)*dist*tilt,dist*.72,Math.cos(angle)*dist*tilt);camera.lookAt(target)}cameraPos();
+let down=null,drag=false;renderer.domElement.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,cx:e.clientX,cy:e.clientY};drag=false;renderer.domElement.setPointerCapture(e.pointerId)});renderer.domElement.addEventListener('pointermove',e=>{if(!down)return;let dx=e.clientX-down.cx,dy=e.clientY-down.cy;if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>7)drag=true;if(drag){angle-=dx*.006;tilt=Math.max(.55,Math.min(1.15,tilt+dy*.003));down.cx=e.clientX;down.cy=e.clientY;cameraPos()}});renderer.domElement.addEventListener('pointerup',e=>{if(down&&!drag)tap(e.clientX,e.clientY);down=null});renderer.domElement.addEventListener('wheel',e=>{dist=Math.max(13,Math.min(38,dist+e.deltaY*.025));cameraPos()},{passive:true});
+document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;document.querySelectorAll('.tool').forEach(x=>x.classList.toggle('active',x===b));document.getElementById('hint').textContent=tool==='select'?'Tap a building to inspect. Drag to rotate the city.':tool==='bulldoze'?'Tap a tile to remove an object.':'Tap an empty tile to place '+tool+'.'});
+document.getElementById('tax').onclick=()=>{let gain=250+pop*3;money+=gain;ui();say('City revenue +$'+gain)};
+document.getElementById('save').onclick=()=>{localStorage.setItem('modernMetropolis',JSON.stringify({money,pop,mood,items:[...placed].map(([k,v])=>[k,v.type])}));say('City saved on this device')};
+function load(){try{let d=JSON.parse(localStorage.getItem('modernMetropolis'));if(!d)return;money=d.money;for(let [k,t] of d.items){let [x,z]=k.split(',').map(Number),v=t==='road'?road(x,z):building(x,z,t);placed.set(k,v);pop+=v.pop}mood=d.mood||75;ui();say('Saved city restored')}catch(e){}}
+document.getElementById('reset').onclick=()=>{if(!confirm('Start a new city? Current saved city will be cleared.'))return;for(let v of placed.values())scene.remove(v.group);placed.clear();money=15000;pop=0;mood=75;localStorage.removeItem('modernMetropolis');ui();say('New city ready')};
+const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);let t=clock.getElapsedTime();sun.position.x=Math.sin(t*.025)*12-5;renderer.render(scene,camera)}animate();load();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});ui();
+})();
+</script></body></html>
